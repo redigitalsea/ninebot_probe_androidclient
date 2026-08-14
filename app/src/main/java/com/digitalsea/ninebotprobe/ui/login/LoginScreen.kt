@@ -1,0 +1,207 @@
+package com.digitalsea.ninebotprobe.ui.login
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.digitalsea.ninebotprobe.App
+import com.digitalsea.ninebotprobe.AppContainer
+import com.digitalsea.ninebotprobe.ui.components.SvgCaptchaImage
+
+/** 登录页：服务器地址 + 用户名/密码 + SVG 验证码 + 登录/注册并登录。 */
+@Composable
+fun LoginScreen(
+    container: AppContainer,
+    onLoginSuccess: () -> Unit,
+    viewModel: LoginViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                LoginViewModel((this[APPLICATION_KEY] as App).container)
+            }
+        },
+    ),
+) {
+    val state by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.loginSuccess.collect { onLoginSuccess() }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(48.dp))
+
+        // 标题区
+        Text(
+            text = "🛴",
+            fontSize = MaterialTheme.typography.displayMedium.fontSize,
+        )
+        Text(
+            text = "NinebotProbe",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = "SOC 里程预估与数据查看",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.outline,
+        )
+        Spacer(Modifier.height(24.dp))
+
+        // 明文警告条
+        if (state.isCleartext) {
+            Text(
+                text = "⚠ 连接未加密（http）",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFFFFF8E1), MaterialTheme.shapes.small)
+                    .padding(8.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFF8D6E0E),
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+
+        OutlinedTextField(
+            value = state.serverUrl,
+            onValueChange = viewModel::onServerUrlChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("服务器地址") },
+            placeholder = { Text("http://192.168.1.5:8000") },
+            singleLine = true,
+            enabled = !state.busy,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = state.username,
+            onValueChange = viewModel::onUsernameChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("用户名") },
+            singleLine = true,
+            enabled = !state.busy,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = state.password,
+            onValueChange = viewModel::onPasswordChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("密码") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            enabled = !state.busy,
+        )
+        Spacer(Modifier.height(12.dp))
+
+        // 验证码行
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val svg = state.captchaSvg
+            if (svg != null) {
+                SvgCaptchaImage(
+                    svg = svg,
+                    onClick = { if (!state.busy) viewModel.refreshCaptcha() },
+                )
+            } else {
+                OutlinedButton(
+                    onClick = { viewModel.refreshCaptcha() },
+                    enabled = !state.busy && state.serverUrl.isNotBlank(),
+                ) {
+                    Text("获取验证码")
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            OutlinedTextField(
+                value = state.captchaCode,
+                onValueChange = viewModel::onCaptchaCodeChange,
+                modifier = Modifier.weight(1f),
+                label = { Text("验证码") },
+                singleLine = true,
+                enabled = !state.busy && state.captchaSvg != null,
+            )
+            if (svg != null) {
+                IconButton(onClick = { viewModel.refreshCaptcha() }, enabled = !state.busy) {
+                    Text("🔄", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+
+        // 提示/错误
+        state.info?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            )
+        }
+        state.error?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = { viewModel.login() },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            enabled = !state.busy,
+        ) {
+            Text(
+                if (state.captchaSvg == null) "获取验证码并登录" else "登  录",
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = { viewModel.registerAndLogin() },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            enabled = !state.busy,
+        ) {
+            Text("注册并登录（免验证码）")
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}

@@ -4,44 +4,76 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.digitalsea.ninebotprobe.ui.components.LoadingBox
+import com.digitalsea.ninebotprobe.ui.home.MainScreen
+import com.digitalsea.ninebotprobe.ui.login.LoginScreen
 import com.digitalsea.ninebotprobe.ui.theme.NinebotprobeTheme
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+
+private enum class Screen { Boot, Login, Main }
 
 class MainActivity : ComponentActivity() {
+
+    private val container: AppContainer get() = (application as App).container
+
+    /** 全局 401 → 强制回登录页的事件通道。 */
+    private val logoutChannel = Channel<Unit>(Channel.BUFFERED)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // 401 全局登出（同步任务并发时只触发一次，见 UnauthorizedListener）
+        container.unauthorized.listener = {
+            lifecycleScope.launch {
+                container.authRepository?.logout()
+                logoutChannel.send(Unit)
+            }
+        }
+
         setContent {
             NinebotprobeTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
+                var screen by remember { mutableStateOf<Screen>(Screen.Boot) }
+
+                // 启动分流：有持久化的地址 + token → 直接进主界面
+                LaunchedEffect(Unit) {
+                    val url = container.prefs.serverUrl.first()
+                    val token = container.prefs.readTokenOnce()
+                    if (!url.isNullOrBlank() && !token.isNullOrBlank()) {
+                        container.configureNetwork(url, token)
+                        screen = Screen.Main
+                    } else {
+                        screen = Screen.Login
+                    }
+                }
+
+                // 401 事件监听
+                LaunchedEffect(Unit) {
+                    logoutChannel.receiveAsFlow().collect {
+                        if (screen == Screen.Main) {
+                            screen = Screen.Login
+                        }
+                    }
+                }
+
+                when (screen) {
+                    Screen.Boot -> LoadingBox("启动中…")
+                    Screen.Login -> LoginScreen(
+                        container = container,
+                        onLoginSuccess = { screen = Screen.Main },
                     )
+                    Screen.Main -> MainScreen(container = container)
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    NinebotprobeTheme {
-        Greeting("Android")
     }
 }
