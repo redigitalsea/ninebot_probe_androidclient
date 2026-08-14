@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 import com.digitalsea.ninebotprobe.ui.home.estimate.EstimateScreen
+import com.digitalsea.ninebotprobe.ui.home.records.RecordsScreen
 
 /** 主界面：底部导航（里程预估 / 数据记录 / 车辆信息）。 */
 @Composable
@@ -43,7 +44,7 @@ fun MainScreen(container: com.digitalsea.ninebotprobe.AppContainer) {
         ) {
             when (selectedTab) {
                 0 -> EstimateScreen(container = container)
-                1 -> PlaceholderText("数据记录（开发中）")
+                1 -> RecordsScreen(container = container)
                 2 -> PlaceholderText("车辆信息（开发中）")
             }
         }
