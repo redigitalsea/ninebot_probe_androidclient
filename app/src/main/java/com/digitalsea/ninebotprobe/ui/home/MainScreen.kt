@@ -13,26 +13,66 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-
+import com.digitalsea.ninebotprobe.AppContainer
 import com.digitalsea.ninebotprobe.ui.home.estimate.EstimateScreen
 import com.digitalsea.ninebotprobe.ui.home.records.RecordsScreen
+import com.digitalsea.ninebotprobe.ui.home.vehicles.VehiclesScreen
+import com.digitalsea.ninebotprobe.ui.settings.SettingsScreen
 
-/** 主界面：底部导航（里程预估 / 数据记录 / 车辆信息）。 */
+/** 主界面：顶栏 + 底部导航（里程预估 / 数据记录 / 车辆信息）+ 设置覆盖页。 */
 @Composable
-fun MainScreen(container: com.digitalsea.ninebotprobe.AppContainer) {
+fun MainScreen(container: AppContainer, onLogout: () -> Unit) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showSettings by remember { mutableStateOf(false) }
+
+    if (showSettings) {
+        SettingsScreen(
+            onClose = { showSettings = false },
+            onLogout = onLogout,
+        )
+        return
+    }
 
     Scaffold(
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "NinebotProbe",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "SOC 里程预估 · 数据记录 · 车辆信息",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                }
+                TextButton(onClick = { showSettings = true }) {
+                    Text("⚙️ 设置", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        },
         bottomBar = {
             BottomTabBar(selectedTab) { selectedTab = it }
         },
@@ -45,7 +85,7 @@ fun MainScreen(container: com.digitalsea.ninebotprobe.AppContainer) {
             when (selectedTab) {
                 0 -> EstimateScreen(container = container)
                 1 -> RecordsScreen(container = container)
-                2 -> PlaceholderText("车辆信息（开发中）")
+                2 -> VehiclesScreen(container = container)
             }
         }
     }
@@ -87,17 +127,5 @@ private fun BottomTabBar(selected: Int, onSelect: (Int) -> Unit) {
                 )
             }
         }
-    }
-}
-
-@Composable
-internal fun PlaceholderText(text: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium,
-            color = Color(0xFF999999),
-            modifier = Modifier.padding(24.dp),
-        )
     }
 }

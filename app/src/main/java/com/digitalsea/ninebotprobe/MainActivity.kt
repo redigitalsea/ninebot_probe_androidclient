@@ -71,7 +71,13 @@ class MainActivity : ComponentActivity() {
                         container = container,
                         onLoginSuccess = { screen = Screen.Main },
                     )
-                    Screen.Main -> MainScreen(container = container)
+                    Screen.Main -> MainScreen(
+                        container = container,
+                        onLogout = {
+                            lifecycleScope.launch { container.authRepository?.logout() }
+                            screen = Screen.Login
+                        },
+                    )
                 }
             }
         }
