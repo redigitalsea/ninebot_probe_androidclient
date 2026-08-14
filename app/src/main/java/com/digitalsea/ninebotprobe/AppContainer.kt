@@ -9,6 +9,11 @@ import com.digitalsea.ninebotprobe.data.remote.ApiService
 import com.digitalsea.ninebotprobe.data.remote.TokenHolder
 import com.digitalsea.ninebotprobe.data.remote.UnauthorizedListener
 import com.digitalsea.ninebotprobe.data.repository.AuthRepository
+import com.digitalsea.ninebotprobe.sync.SyncManager
+import com.digitalsea.ninebotprobe.util.RequestLimiter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 
 /**
@@ -44,6 +49,13 @@ class AppContainer(context: Context) {
         private set
 
     val json = Json { ignoreUnknownKeys = true }
+
+    // ---- 同步引擎（应用生命周期内常驻）----
+    val syncManager = SyncManager(
+        container = this,
+        limiter = RequestLimiter(minIntervalMs = 500L),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    )
 
     /** 配置/重建网络层；token 可为空（尚未登录）。 */
     fun configureNetwork(baseUrl: String, token: String?) {
