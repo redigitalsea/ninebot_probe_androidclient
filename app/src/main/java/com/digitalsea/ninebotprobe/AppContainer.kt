@@ -1,0 +1,66 @@
+package com.digitalsea.ninebotprobe
+
+import android.content.Context
+import androidx.room.Room
+import com.digitalsea.ninebotprobe.data.db.AppDatabase
+import com.digitalsea.ninebotprobe.data.prefs.UserPrefs
+import com.digitalsea.ninebotprobe.data.remote.ApiClient
+import com.digitalsea.ninebotprobe.data.remote.ApiService
+import com.digitalsea.ninebotprobe.data.remote.TokenHolder
+import com.digitalsea.ninebotprobe.data.remote.UnauthorizedListener
+import com.digitalsea.ninebotprobe.data.repository.AuthRepository
+import kotlinx.serialization.json.Json
+
+/**
+ * 手动 DI 根容器（轻量、无魔法）。
+ * 网络层可在设置页修改服务器地址后经 [configureNetwork] 整体重建。
+ */
+class AppContainer(context: Context) {
+
+    private val appContext = context.applicationContext
+
+    // ---- 偏好 ----
+    val prefs = UserPrefs(appContext)
+
+    // ---- 本地库 ----
+    val database: AppDatabase = Room.databaseBuilder(
+        appContext, AppDatabase::class.java, "ninebotprobe.db",
+    ).build()
+
+    // ---- 网络（可重建）----
+    @Volatile
+    var baseUrl: String = ""
+        private set
+
+    val tokenHolder = TokenHolder()
+    val unauthorized = UnauthorizedListener()
+
+    @Volatile
+    var api: ApiService? = null
+        private set
+
+    @Volatile
+    var authRepository: AuthRepository? = null
+        private set
+
+    val json = Json { ignoreUnknownKeys = true }
+
+    /** 配置/重建网络层；token 可为空（尚未登录）。 */
+    fun configureNetwork(baseUrl: String, token: String?) {
+        this.baseUrl = baseUrl
+        tokenHolder.token = token
+        val api = ApiClient.build(baseUrl, tokenHolder) { unauthorized.fire() }
+        this.api = api
+        this.authRepository = AuthRepository(
+            api = { api },
+            prefs = prefs,
+            tokenHolder = tokenHolder,
+            unauthorized = unauthorized,
+        )
+    }
+
+    /** 应用尚未配置服务器地址时使用。 */
+    fun requireApi(): ApiService = api ?: error("network not configured")
+
+    fun requireAuth(): AuthRepository = authRepository ?: error("network not configured")
+}

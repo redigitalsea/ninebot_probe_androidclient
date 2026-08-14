@@ -1,0 +1,40 @@
+package com.digitalsea.ninebotprobe.data.model.dto
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** GET /api/auth/captcha */
+@Serializable
+data class CaptchaDto(
+    @SerialName("captcha_id") val captchaId: String,
+    val svg: String,
+)
+
+/** POST /api/auth/register & /api/auth/login 响应 */
+@Serializable
+data class AuthDto(
+    val token: String,
+    val username: String,
+)
+
+/** POST /api/auth/register 请求（免验证码） */
+@Serializable
+data class RegisterRequest(
+    val username: String,
+    val password: String,
+)
+
+/** POST /api/auth/login 请求（需验证码） */
+@Serializable
+data class LoginRequest(
+    val username: String,
+    val password: String,
+    @SerialName("captcha_id") val captchaId: String,
+    @SerialName("captcha_code") val captchaCode: String,
+)
+
+/** 服务端 FastAPI 错误 body: {"detail": "..."} */
+@Serializable
+data class ApiErrorBody(
+    val detail: String = "",
+)
