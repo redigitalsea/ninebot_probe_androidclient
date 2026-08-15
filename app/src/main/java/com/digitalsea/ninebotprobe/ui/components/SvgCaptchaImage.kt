@@ -5,9 +5,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -17,13 +17,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.caverock.androidsvg.SVG
 
 /**
  * 渲染服务端返回的内联 SVG 验证码（androidsvg → Bitmap）。
- * 点击区域可刷新（配合 onClick 重新拉取）。
+ * 布局尺寸固定 120x42dp（服务端 SVG 的设计尺寸），
+ * Bitmap 按屏幕密度生成保证清晰。点击区域可刷新。
  */
 @Composable
 fun SvgCaptchaImage(
@@ -49,31 +49,29 @@ fun SvgCaptchaImage(
         }.getOrNull()
     }
 
-    val width = (120 * density).dp
-
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
             contentDescription = "验证码",
             modifier = modifier
-                .width(width)
-                .height(width * 42f / 120f)
+                .width(120.dp)
+                .height(42.dp)
                 .let { if (onClick != null) it.clickable(onClick = onClick) else it },
             contentScale = ContentScale.Fit,
         )
     } else {
         Box(
             modifier = modifier
-                .width(width)
-                .height(56.dp)
+                .width(120.dp)
+                .height(42.dp)
                 .background(Color(0xFFEEEEEE))
                 .clickable(enabled = onClick != null, onClick = { onClick?.invoke() }),
         ) {
             Text(
-                text = "验证码\n加载失败，轻触刷新",
+                text = "验证码加载失败\n点此重试",
                 modifier = Modifier.align(androidx.compose.ui.Alignment.Center),
                 textAlign = TextAlign.Center,
-                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFF666666),
             )
         }
