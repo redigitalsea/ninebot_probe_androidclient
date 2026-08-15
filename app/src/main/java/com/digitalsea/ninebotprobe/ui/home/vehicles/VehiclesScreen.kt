@@ -37,7 +37,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.digitalsea.ninebotprobe.App
 import com.digitalsea.ninebotprobe.AppContainer
-import com.digitalsea.ninebotprobe.data.model.entity.VehicleEntity
 import com.digitalsea.ninebotprobe.ui.components.EmptyBox
 import com.digitalsea.ninebotprobe.util.relativeTime
 import java.util.Locale

@@ -2,11 +2,9 @@ package com.digitalsea.ninebotprobe.data.remote
 
 import com.digitalsea.ninebotprobe.data.model.dto.AuthDto
 import com.digitalsea.ninebotprobe.data.model.dto.CaptchaDto
-import com.digitalsea.ninebotprobe.data.model.dto.DashboardDto
 import com.digitalsea.ninebotprobe.data.model.dto.LoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.RegisterRequest
 import com.digitalsea.ninebotprobe.data.model.dto.SocEstimateDto
-import com.digitalsea.ninebotprobe.data.model.dto.StatsDto
 import com.digitalsea.ninebotprobe.data.model.dto.StatusDto
 import com.digitalsea.ninebotprobe.data.model.dto.VehicleDto
 import retrofit2.http.Body
@@ -41,10 +39,4 @@ interface ApiService {
 
     @GET("api/vehicles/{id}/soc-estimate")
     suspend fun socEstimate(@Path("id") vehicleId: String): SocEstimateDto
-
-    @GET("api/dashboard")
-    suspend fun dashboard(): List<DashboardDto>
-
-    @GET("api/stats")
-    suspend fun stats(): StatsDto
 }

@@ -10,7 +10,6 @@ import java.time.format.DateTimeFormatter
  */
 
 private val MMddHHmm: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
-private val yyyyMMdd: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 private val HHmm: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /** "MM-dd HH:mm"，解析失败原样返回。 */
@@ -44,7 +43,3 @@ fun hoursAgoIso(hours: Long): String = LocalDateTime.now().minusHours(hours).toS
 /** N 天前 00:00 的 ISO（筛选用）。 */
 fun daysAgoStartIso(days: Long): String =
     LocalDateTime.now().minusDays(days).withHour(0).withMinute(0).withSecond(0).withNano(0).toString()
-
-/** 年月日字符串。 */
-fun formatDate(iso: String): String =
-    runCatching { LocalDateTime.parse(iso).format(yyyyMMdd) }.getOrDefault(iso)

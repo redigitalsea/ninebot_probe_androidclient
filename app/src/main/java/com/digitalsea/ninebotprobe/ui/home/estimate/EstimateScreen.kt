@@ -42,7 +42,6 @@ import com.digitalsea.ninebotprobe.data.model.entity.StatusEntity
 import com.digitalsea.ninebotprobe.data.model.entity.VehicleEntity
 import com.digitalsea.ninebotprobe.sync.SyncStage
 import com.digitalsea.ninebotprobe.ui.components.BatteryRing
-import com.digitalsea.ninebotprobe.ui.components.EmptyBox
 import com.digitalsea.ninebotprobe.ui.components.SocBarChart
 import com.digitalsea.ninebotprobe.util.formatTimeOnly
 import com.digitalsea.ninebotprobe.util.relativeTime
