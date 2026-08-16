@@ -2,6 +2,7 @@ package com.digitalsea.ninebotprobe.data.remote
 
 import com.digitalsea.ninebotprobe.data.model.dto.AuthDto
 import com.digitalsea.ninebotprobe.data.model.dto.CaptchaDto
+import com.digitalsea.ninebotprobe.data.model.dto.DeviceLoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.LoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.RegisterRequest
 import com.digitalsea.ninebotprobe.data.model.dto.SocEstimateDto
@@ -26,6 +27,9 @@ interface ApiService {
 
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest): AuthDto
+
+    @POST("api/auth/device-login")
+    suspend fun deviceLogin(@Body body: DeviceLoginRequest): AuthDto
 
     @GET("api/vehicles")
     suspend fun vehicles(): List<VehicleDto>

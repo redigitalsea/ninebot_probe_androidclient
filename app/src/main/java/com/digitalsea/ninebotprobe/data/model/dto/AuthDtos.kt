@@ -33,6 +33,12 @@ data class LoginRequest(
     @SerialName("captcha_code") val captchaCode: String,
 )
 
+/** POST /api/auth/device-login 请求（设备码登录，6 位数字） */
+@Serializable
+data class DeviceLoginRequest(
+    val code: String,
+)
+
 /** 服务端 FastAPI 错误 body: {"detail": "..."} */
 @Serializable
 data class ApiErrorBody(

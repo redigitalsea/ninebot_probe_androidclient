@@ -18,6 +18,8 @@ data class LoginUiState(
     val captchaId: String = "",
     val captchaSvg: String? = null,     // null = 尚未拉取
     val captchaCode: String = "",
+    val deviceMode: Boolean = false,    // true = 设备码登录（免账号密码）
+    val deviceCode: String = "",
     val busy: Boolean = false,
     val error: String? = null,
     val info: String? = null,
@@ -40,6 +42,32 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
     fun onPasswordChange(value: String) = _uiState.update { it.copy(password = value, error = null) }
     fun onCaptchaCodeChange(value: String) = _uiState.update {
         it.copy(captchaCode = value.filter { c -> c.isLetterOrDigit() }.take(4), error = null)
+    }
+
+    fun switchToAccountMode() = _uiState.update {
+        it.copy(deviceMode = false, error = null, info = null)
+    }
+
+    fun switchToDeviceMode() = _uiState.update {
+        it.copy(deviceMode = true, error = null, info = null)
+    }
+
+    fun onDeviceCodeChange(value: String) = _uiState.update {
+        it.copy(deviceCode = value.filter(Char::isDigit).take(6), error = null, info = null)
+    }
+
+    /** 应用外部传入的登录码（deep link / 扫码识别），切到设备码模式。 */
+    fun applyExternalCode(code: String) {
+        val digits = code.filter(Char::isDigit).take(6)
+        if (digits.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                deviceMode = true,
+                deviceCode = digits,
+                error = null,
+                info = "已识别设备登录码 $digits，点击「设备码登录」完成登录",
+            )
+        }
     }
 
     /** 刷新验证码（要求已填服务器地址）。 */
@@ -118,6 +146,28 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
                 if (e is ApiException.Http && e.code == 400) {
                     refreshCaptchaAfterError(err)
                 }
+            }
+        }
+    }
+
+    /** 设备码登录（免账号密码）：6 位码 → JWT。失败统一提示码无效/过期，429 显示锁定分钟数。 */
+    fun deviceLogin() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busy = true, error = null, info = null) }
+            val url = normalizedUrlOrError() ?: return@launch
+            applyNetwork(url, null)
+
+            val code = _uiState.value.deviceCode
+            if (code.length != 6) {
+                _uiState.update { it.copy(busy = false, error = "请输入 6 位设备登录码") }
+                return@launch
+            }
+            try {
+                container.requireAuth().deviceLogin(code)
+                container.prefs.saveServerUrl(url)
+                _loginSuccess.emit(Unit)
+            } catch (e: Exception) {
+                _uiState.update { it.copy(busy = false, error = deviceLoginError(e)) }
             }
         }
     }
@@ -208,6 +258,14 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
         is ApiException.IpLocked -> e.message ?: "登录尝试次数过多，请稍后再试"
         is ApiException.Network -> e.message ?: "无法连接服务器"
         is ApiException.Http -> e.detail.ifBlank { "请求失败 (${e.code})" }
+        else -> e.message ?: "未知错误"
+    }
+
+    /** 设备码登录的错误提示：非 429 统一提示码无效/过期（见 APP_DEVICE_LOGIN.md）。 */
+    private fun deviceLoginError(e: Exception): String = when (e) {
+        is ApiException.IpLocked -> e.message ?: "登录失败次数过多，IP 已锁定，请稍后再试"
+        is ApiException.Network -> e.message ?: "无法连接服务器"
+        is ApiException.Unauthorized, is ApiException.Http -> "登录码无效或已过期，请重新获取"
         else -> e.message ?: "未知错误"
     }
 }

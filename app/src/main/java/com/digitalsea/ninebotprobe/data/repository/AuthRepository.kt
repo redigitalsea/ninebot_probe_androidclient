@@ -1,5 +1,6 @@
 package com.digitalsea.ninebotprobe.data.repository
 
+import com.digitalsea.ninebotprobe.data.model.dto.DeviceLoginRequest
 import com.digitalsea.ninebotprobe.data.prefs.UserPrefs
 import com.digitalsea.ninebotprobe.data.remote.ApiService
 import com.digitalsea.ninebotprobe.data.remote.TokenHolder
@@ -36,6 +37,13 @@ class AuthRepository(
                 captchaCode = captchaCode,
             ),
         )
+        applyToken(resp.token)
+        return resp.token
+    }
+
+    /** 设备码登录（网页端「设备登录」签发的 6 位一次性码）。失败抛 ApiException。 */
+    suspend fun deviceLogin(code: String): String {
+        val resp = api().deviceLogin(DeviceLoginRequest(code))
         applyToken(resp.token)
         return resp.token
     }

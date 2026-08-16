@@ -1,6 +1,7 @@
 package com.digitalsea.ninebotprobe.ui.login
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -29,8 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -39,11 +43,13 @@ import com.digitalsea.ninebotprobe.App
 import com.digitalsea.ninebotprobe.AppContainer
 import com.digitalsea.ninebotprobe.ui.components.SvgCaptchaImage
 
-/** 登录页：服务器地址 + 用户名/密码 + SVG 验证码 + 登录/注册并登录。 */
+/** 登录页：账号密码（验证码）登录 / 设备码登录（免账号密码）。 */
 @Composable
 fun LoginScreen(
     container: AppContainer,
     onLoginSuccess: () -> Unit,
+    pendingDeviceCode: String? = null,
+    onDeviceCodeConsumed: () -> Unit = {},
     viewModel: LoginViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -56,6 +62,14 @@ fun LoginScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loginSuccess.collect { onLoginSuccess() }
+    }
+
+    // 外部传入的登录码（ninebotprobe://login?code=… deep link）→ 自动填入
+    LaunchedEffect(pendingDeviceCode) {
+        pendingDeviceCode?.let {
+            viewModel.applyExternalCode(it)
+            onDeviceCodeConsumed()
+        }
     }
 
     Column(
@@ -101,6 +115,23 @@ fun LoginScreen(
             Spacer(Modifier.height(12.dp))
         }
 
+        // 登录方式切换
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !state.deviceMode,
+                onClick = { viewModel.switchToAccountMode() },
+                label = { Text("账号登录") },
+                enabled = !state.busy,
+            )
+            FilterChip(
+                selected = state.deviceMode,
+                onClick = { viewModel.switchToDeviceMode() },
+                label = { Text("设备码登录") },
+                enabled = !state.busy,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
         OutlinedTextField(
             value = state.serverUrl,
             onValueChange = viewModel::onServerUrlChange,
@@ -111,56 +142,80 @@ fun LoginScreen(
             enabled = !state.busy,
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = state.username,
-            onValueChange = viewModel::onUsernameChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("用户名") },
-            singleLine = true,
-            enabled = !state.busy,
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = state.password,
-            onValueChange = viewModel::onPasswordChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("密码") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            enabled = !state.busy,
-        )
-        Spacer(Modifier.height(12.dp))
 
-        // 验证码行
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val svg = state.captchaSvg
-            if (svg != null) {
-                SvgCaptchaImage(
-                    svg = svg,
-                    onClick = { if (!state.busy) viewModel.refreshCaptcha() },
-                )
-            } else {
-                OutlinedButton(
-                    onClick = { viewModel.refreshCaptcha() },
-                    enabled = !state.busy && state.serverUrl.isNotBlank(),
-                ) {
-                    Text("获取验证码")
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            OutlinedTextField(
-                value = state.captchaCode,
-                onValueChange = viewModel::onCaptchaCodeChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .widthIn(min = 0.dp),
-                label = { Text("验证码") },
-                singleLine = true,
-                enabled = !state.busy && state.captchaSvg != null,
+        if (state.deviceMode) {
+            // ---- 设备码登录（免账号密码）----
+            Text(
+                text = "在网页端点击右上角「设备登录」获取 6 位登录码，或扫描登录二维码（ninebotprobe://login）自动填入。登录码 5 分钟有效、一次性。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.fillMaxWidth(),
             )
-            if (svg != null) {
-                IconButton(onClick = { viewModel.refreshCaptcha() }, enabled = !state.busy) {
-                    Text("🔄", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = state.deviceCode,
+                onValueChange = viewModel::onDeviceCodeChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("设备登录码") },
+                placeholder = { Text("6 位数字") },
+                singleLine = true,
+                enabled = !state.busy,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            Spacer(Modifier.height(12.dp))
+        } else {
+            // ---- 账号密码登录 ----
+            OutlinedTextField(
+                value = state.username,
+                onValueChange = viewModel::onUsernameChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("用户名") },
+                singleLine = true,
+                enabled = !state.busy,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = state.password,
+                onValueChange = viewModel::onPasswordChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("密码") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                enabled = !state.busy,
+            )
+            Spacer(Modifier.height(12.dp))
+
+            // 验证码行
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val svg = state.captchaSvg
+                if (svg != null) {
+                    SvgCaptchaImage(
+                        svg = svg,
+                        onClick = { if (!state.busy) viewModel.refreshCaptcha() },
+                    )
+                } else {
+                    OutlinedButton(
+                        onClick = { viewModel.refreshCaptcha() },
+                        enabled = !state.busy && state.serverUrl.isNotBlank(),
+                    ) {
+                        Text("获取验证码")
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                OutlinedTextField(
+                    value = state.captchaCode,
+                    onValueChange = viewModel::onCaptchaCodeChange,
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(min = 0.dp),
+                    label = { Text("验证码") },
+                    singleLine = true,
+                    enabled = !state.busy && state.captchaSvg != null,
+                )
+                if (svg != null) {
+                    IconButton(onClick = { viewModel.refreshCaptcha() }, enabled = !state.busy) {
+                        Text("🔄", style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
         }
@@ -188,23 +243,33 @@ fun LoginScreen(
         }
 
         Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = { viewModel.login() },
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            enabled = !state.busy,
-        ) {
-            Text(
-                if (state.captchaSvg == null) "获取验证码并登录" else "登  录",
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = { viewModel.registerAndLogin() },
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            enabled = !state.busy,
-        ) {
-            Text("注册并登录（免验证码）")
+        if (state.deviceMode) {
+            Button(
+                onClick = { viewModel.deviceLogin() },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                enabled = !state.busy,
+            ) {
+                Text("设备码登录", style = MaterialTheme.typography.titleMedium)
+            }
+        } else {
+            Button(
+                onClick = { viewModel.login() },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                enabled = !state.busy,
+            ) {
+                Text(
+                    if (state.captchaSvg == null) "获取验证码并登录" else "登  录",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { viewModel.registerAndLogin() },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                enabled = !state.busy,
+            ) {
+                Text("注册并登录（免验证码）")
+            }
         }
         Spacer(Modifier.height(32.dp))
     }
