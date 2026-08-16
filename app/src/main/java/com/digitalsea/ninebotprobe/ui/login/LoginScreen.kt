@@ -1,5 +1,6 @@
 package com.digitalsea.ninebotprobe.ui.login
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -34,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -42,14 +43,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.digitalsea.ninebotprobe.App
 import com.digitalsea.ninebotprobe.AppContainer
 import com.digitalsea.ninebotprobe.ui.components.SvgCaptchaImage
+import com.digitalsea.ninebotprobe.util.DeviceLoginTarget
+import com.digitalsea.ninebotprobe.util.parseDeviceLoginText
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
-/** 登录页：账号密码（验证码）登录 / 设备码登录（免账号密码）。 */
+/** 登录页：账号密码（验证码）登录 / 设备码登录（扫码或输码，免账号密码）。 */
 @Composable
 fun LoginScreen(
     container: AppContainer,
     onLoginSuccess: () -> Unit,
-    pendingDeviceCode: String? = null,
-    onDeviceCodeConsumed: () -> Unit = {},
+    pendingDeviceLogin: DeviceLoginTarget? = null,
+    onDeviceLoginConsumed: () -> Unit = {},
     viewModel: LoginViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -64,11 +69,23 @@ fun LoginScreen(
         viewModel.loginSuccess.collect { onLoginSuccess() }
     }
 
-    // 外部传入的登录码（ninebotprobe://login?code=… deep link）→ 自动填入
-    LaunchedEffect(pendingDeviceCode) {
-        pendingDeviceCode?.let {
-            viewModel.applyExternalCode(it)
-            onDeviceCodeConsumed()
+    // 外部传入的登录目标（扫码结果 / ninebotprobe://login 深链）→ 自动应用
+    LaunchedEffect(pendingDeviceLogin) {
+        pendingDeviceLogin?.let {
+            viewModel.applyExternalLogin(it.baseUrl, it.code)
+            onDeviceLoginConsumed()
+        }
+    }
+
+    // 内置扫码：二维码内容 = 登录 URL（含服务器地址），零输入登录
+    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        result.contents?.let { text ->
+            val parsed = parseDeviceLoginText(text)
+            if (parsed == null) {
+                viewModel.onScanError("无效的登录二维码")
+            } else {
+                viewModel.applyExternalLogin(parsed.baseUrl, parsed.code)
+            }
         }
     }
 
@@ -146,18 +163,35 @@ fun LoginScreen(
         if (state.deviceMode) {
             // ---- 设备码登录（免账号密码）----
             Text(
-                text = "在网页端点击右上角「设备登录」获取 6 位登录码，或扫描登录二维码（ninebotprobe://login）自动填入。登录码 5 分钟有效、一次性。",
+                text = "在网页端点击右上角「设备登录」，扫描二维码或输入 6 位登录码即可登录。登录码 5 分钟有效、一次性。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    scanLauncher.launch(
+                        ScanOptions().apply {
+                            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                            setPrompt("对准登录二维码")
+                            setBeepEnabled(false)
+                            setOrientationLocked(false)
+                        },
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.busy,
+            ) {
+                Text("📷 扫描登录二维码")
+            }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = state.deviceCode,
                 onValueChange = viewModel::onDeviceCodeChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("设备登录码") },
-                placeholder = { Text("6 位数字") },
+                placeholder = { Text("6 位数字，或直接扫码") },
                 singleLine = true,
                 enabled = !state.busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

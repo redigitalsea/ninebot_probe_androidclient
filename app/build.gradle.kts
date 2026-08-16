@@ -72,6 +72,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     // SVG 验证码渲染
     implementation(libs.androidsvg)
+    // 二维码扫描（设备码登录）
+    implementation(libs.zxing.android.embedded)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

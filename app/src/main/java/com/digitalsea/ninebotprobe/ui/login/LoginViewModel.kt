@@ -56,18 +56,40 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
         it.copy(deviceCode = value.filter(Char::isDigit).take(6), error = null, info = null)
     }
 
-    /** 应用外部传入的登录码（deep link / 扫码识别），切到设备码模式。 */
-    fun applyExternalCode(code: String) {
+    /** 扫码结果无法解析时提示。 */
+    fun onScanError(message: String) = _uiState.update { it.copy(error = message) }
+
+    /** 应用外部传入的设备登录信息（扫码/深链）。
+     *  baseUrl 非空 → 零输入：填入服务器地址并自动发起登录；
+     *  为空（旧版 scheme）→ 只填登录码，等待用户确认服务器地址后手动登录。 */
+    fun applyExternalLogin(baseUrl: String?, code: String) {
         val digits = code.filter(Char::isDigit).take(6)
-        if (digits.isEmpty()) return
+        if (digits.isEmpty()) {
+            _uiState.update { it.copy(error = "无效的登录二维码") }
+            return
+        }
+        val base = baseUrl?.trimEnd('/')
+        if (base.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(
+                    deviceMode = true,
+                    deviceCode = digits,
+                    error = null,
+                    info = "已识别设备登录码 $digits，请确认服务器地址后点击「设备码登录」",
+                )
+            }
+            return
+        }
         _uiState.update {
             it.copy(
                 deviceMode = true,
+                serverUrl = base,
                 deviceCode = digits,
                 error = null,
-                info = "已识别设备登录码 $digits，点击「设备码登录」完成登录",
+                info = null,
             )
         }
+        deviceLogin()
     }
 
     /** 刷新验证码（要求已填服务器地址）。 */

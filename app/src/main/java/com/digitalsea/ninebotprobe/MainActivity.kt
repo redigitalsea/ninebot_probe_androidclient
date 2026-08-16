@@ -1,7 +1,6 @@
 package com.digitalsea.ninebotprobe
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,6 +15,8 @@ import com.digitalsea.ninebotprobe.ui.components.LoadingBox
 import com.digitalsea.ninebotprobe.ui.home.MainScreen
 import com.digitalsea.ninebotprobe.ui.login.LoginScreen
 import com.digitalsea.ninebotprobe.ui.theme.NinebotprobeTheme
+import com.digitalsea.ninebotprobe.util.DeviceLoginTarget
+import com.digitalsea.ninebotprobe.util.parseDeviceLoginText
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -30,14 +31,14 @@ class MainActivity : ComponentActivity() {
     /** 全局 401 → 强制回登录页的事件通道。 */
     private val logoutChannel = Channel<Unit>(Channel.BUFFERED)
 
-    /** 设备码 deep link（ninebotprobe://login?code=XXXXXX）待应用的登录码。 */
-    private val pendingDeviceCode = mutableStateOf<String?>(null)
+    /** 设备登录 deep link（ninebotprobe://login?code=XXXXXX）待应用的登录目标。 */
+    private val pendingDeviceLogin = mutableStateOf<DeviceLoginTarget?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        pendingDeviceCode.value = extractDeviceCode(intent)
+        pendingDeviceLogin.value = parseDeviceLoginText(intent.data?.toString().orEmpty())
 
         // 401 全局登出（同步任务并发时只触发一次，见 UnauthorizedListener）
         container.unauthorized.listener = {
@@ -76,8 +77,8 @@ class MainActivity : ComponentActivity() {
                     Screen.Boot -> LoadingBox("启动中…")
                     Screen.Login -> LoginScreen(
                         container = container,
-                        pendingDeviceCode = pendingDeviceCode.value,
-                        onDeviceCodeConsumed = { pendingDeviceCode.value = null },
+                        pendingDeviceLogin = pendingDeviceLogin.value,
+                        onDeviceLoginConsumed = { pendingDeviceLogin.value = null },
                         onLoginSuccess = { screen = Screen.Main },
                     )
                     Screen.Main -> MainScreen(
@@ -95,13 +96,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingDeviceCode.value = extractDeviceCode(intent)
-    }
-
-    /** 解析 ninebotprobe://login?code=XXXXXX → 6 位登录码；非本 scheme 返回 null。 */
-    private fun extractDeviceCode(intent: Intent?): String? {
-        val uri: Uri = intent?.data ?: return null
-        if (uri.scheme != "ninebotprobe" || uri.host != "login") return null
-        return uri.getQueryParameter("code")
+        pendingDeviceLogin.value = parseDeviceLoginText(intent.data?.toString().orEmpty())
     }
 }
