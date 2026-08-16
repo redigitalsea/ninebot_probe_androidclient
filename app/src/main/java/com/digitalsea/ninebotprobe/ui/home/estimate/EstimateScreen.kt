@@ -23,10 +23,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +42,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.digitalsea.ninebotprobe.App
 import com.digitalsea.ninebotprobe.AppContainer
+import com.digitalsea.ninebotprobe.data.model.entity.SocEstimateEntity
 import com.digitalsea.ninebotprobe.data.model.entity.StatusEntity
 import com.digitalsea.ninebotprobe.data.model.entity.VehicleEntity
 import com.digitalsea.ninebotprobe.sync.SyncStage
@@ -51,6 +56,20 @@ private fun Double?.km(unit: String = "km"): String =
     this?.let { String.format(Locale.US, "%.1f $unit", it) } ?: "--"
 
 private fun Boolean?.text(yes: String, no: String): String = if (this == true) yes else no
+
+/**
+ * 指定电量对应的预估里程：
+ * 有学习曲线 → 前 soc 段曲线之和（每 1% 区间里程）；否则按当前电量线性折算。
+ */
+private fun estimateKmAt(soc: SocEstimateEntity?, curve: List<Double>, socValue: Int): Double? {
+    if (curve.isNotEmpty() && socValue in 1..100) {
+        return curve.take(socValue).sum()
+    }
+    val cur = soc?.currentSoc ?: return null
+    val km = soc?.estimateKm ?: return null
+    if (cur <= 0) return null
+    return km * socValue / cur
+}
 
 /** SOC 里程预估首页（主界面默认 tab）。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,45 +143,71 @@ fun EstimateScreen(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        "SOC 预估可跑里程",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.align(Alignment.Start),
-                    )
-                    Spacer(Modifier.height(20.dp))
+                    // 拖动状态：右上角「回到当前电量」
+                    var draggedSoc by remember(state.selectedVehicle?.vehicleId) {
+                        mutableStateOf<Int?>(null)
+                    }
+                    val displaySoc = draggedSoc ?: (state.soc?.currentSoc ?: 0)
+                    val isDragging = draggedSoc != null
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "SOC 预估可跑里程",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (isDragging) {
+                            TextButton(onClick = { draggedSoc = null }) { Text("回到当前电量") }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
                     Box(contentAlignment = Alignment.Center) {
                         BatteryRing(
                             soc = state.soc?.currentSoc ?: 0,
+                            displaySoc = displaySoc,
+                            onDisplaySocChange = { draggedSoc = it },
                             modifier = Modifier.size(190.dp),
                             progressColor = MaterialTheme.colorScheme.primary,
+                            draggedColor = MaterialTheme.colorScheme.tertiary,
                             backgroundColor = MaterialTheme.colorScheme.background,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = state.soc?.estimateKm?.let {
+                                text = estimateKmAt(state.soc, state.curve, displaySoc)?.let {
                                     String.format(Locale.US, "%.1f", it)
                                 } ?: "--",
                                 style = MaterialTheme.typography.displayMedium,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "预计剩余里程 km",
+                                text = if (isDragging) "$displaySoc% 对应里程 km" else "预计剩余里程 km",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.outline,
                             )
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = buildString {
-                                    append("电量 ${state.soc?.currentSoc?.toString() ?: "--"}%")
-                                    state.soc?.updatedAt?.takeIf { it.isNotBlank() }?.let {
-                                        append(" · 更新于 ${formatTimeOnly(it)}")
-                                    }
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
-                            )
+                            if (isDragging) {
+                                Text(
+                                    text = "当前电量 ${state.soc?.currentSoc?.toString() ?: "--"}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                            } else {
+                                Text(
+                                    text = buildString {
+                                        append("电量 ${state.soc?.currentSoc?.toString() ?: "--"}%")
+                                        state.soc?.updatedAt?.takeIf { it.isNotBlank() }?.let {
+                                            append(" · 更新于 ${formatTimeOnly(it)}")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
