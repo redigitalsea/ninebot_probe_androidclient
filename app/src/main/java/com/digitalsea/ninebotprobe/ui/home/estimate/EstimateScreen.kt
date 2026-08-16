@@ -184,12 +184,12 @@ fun EstimateScreen(
                 }
             }
 
-            // curve 柱状图
+            // curve 柱状图（含纵轴 km/1% + 横轴百分比）
             if (state.curve.isNotEmpty()) {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(
-                            "每 1% 电量的里程（学习曲线）",
+                            "学习曲线：每 1% 电量可走里程（km/1%）",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -197,27 +197,18 @@ fun EstimateScreen(
                         SocBarChart(
                             curve = state.curve,
                             highlightSoc = state.soc?.currentSoc,
-                            modifier = Modifier.fillMaxWidth().height(110.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             highlightColor = MaterialTheme.colorScheme.primary,
                             spentColor = MaterialTheme.colorScheme.surfaceVariant,
                             futureColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            TabLabel("0", "0%")
-                            TabLabel("25", "25%")
-                            TabLabel("50", "50%")
-                            TabLabel("75", "75%")
-                            TabLabel("100", "100%")
-                        }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(10.dp))
                         Row {
                             LegendDot(MaterialTheme.colorScheme.primary, "当前电量区间")
                             Spacer(Modifier.width(12.dp))
                             LegendDot(MaterialTheme.colorScheme.surfaceVariant, "已消耗")
+                            Spacer(Modifier.width(12.dp))
+                            LegendDot(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), "未消耗")
                         }
                     }
                 }
@@ -322,14 +313,6 @@ private fun StatusBadge(icon: String, text: String) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun TabLabel(value: String, caption: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.labelSmall)
-        Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
     }
 }
 
