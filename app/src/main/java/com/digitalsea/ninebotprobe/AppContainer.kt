@@ -9,6 +9,7 @@ import com.digitalsea.ninebotprobe.data.remote.ApiService
 import com.digitalsea.ninebotprobe.data.remote.TokenHolder
 import com.digitalsea.ninebotprobe.data.remote.UnauthorizedListener
 import com.digitalsea.ninebotprobe.data.repository.AuthRepository
+import com.digitalsea.ninebotprobe.data.repository.VehicleRepository
 import com.digitalsea.ninebotprobe.sync.SyncManager
 import com.digitalsea.ninebotprobe.util.RequestLimiter
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,10 @@ class AppContainer(context: Context) {
     var authRepository: AuthRepository? = null
         private set
 
+    @Volatile
+    var vehicleRepository: VehicleRepository? = null
+        private set
+
     val json = Json { ignoreUnknownKeys = true }
 
     // ---- 同步引擎（应用生命周期内常驻）----
@@ -69,10 +74,13 @@ class AppContainer(context: Context) {
             tokenHolder = tokenHolder,
             unauthorized = unauthorized,
         )
+        this.vehicleRepository = VehicleRepository(api = { api })
     }
 
     /** 应用尚未配置服务器地址时使用。 */
     fun requireApi(): ApiService = api ?: error("network not configured")
 
     fun requireAuth(): AuthRepository = authRepository ?: error("network not configured")
+
+    fun requireVehicle(): VehicleRepository = vehicleRepository ?: error("network not configured")
 }

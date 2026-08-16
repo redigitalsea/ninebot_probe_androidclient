@@ -16,12 +16,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -80,11 +89,136 @@ fun VehiclesScreen(
                         row = row,
                         expanded = state.expandedId == row.vehicle.vehicleId,
                         onClick = { viewModel.toggle(row.vehicle.vehicleId) },
+                        onEdit = { viewModel.openEdit(row.vehicle.vehicleId) },
                     )
                 }
             }
         }
     }
+
+    state.edit.vehicle?.let { veh ->
+        VehicleEditDialog(
+            state = state.edit,
+            onNameChange = viewModel::onEditNameChange,
+            onModelChange = viewModel::onEditModelChange,
+            onCollectedChange = viewModel::onEditCollectedChange,
+            onPollOnChange = viewModel::onEditPollOnChange,
+            onPollOffChange = viewModel::onEditPollOffChange,
+            onMileageChange = viewModel::onEditMileageChange,
+            onDismiss = viewModel::dismissEdit,
+            onSave = viewModel::saveEdit,
+            riding = veh.started,
+        )
+    }
+}
+
+@Composable
+private fun VehicleEditDialog(
+    state: VehicleEditState,
+    onNameChange: (String) -> Unit,
+    onModelChange: (String) -> Unit,
+    onCollectedChange: (Boolean) -> Unit,
+    onPollOnChange: (String) -> Unit,
+    onPollOffChange: (String) -> Unit,
+    onMileageChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    riding: Boolean,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!state.busy) onDismiss() },
+        title = { Text("编辑车辆") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = state.name,
+                    onValueChange = onNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("名称") },
+                    singleLine = true,
+                    enabled = !state.busy,
+                )
+                OutlinedTextField(
+                    value = state.model,
+                    onValueChange = onModelChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("车型") },
+                    singleLine = true,
+                    enabled = !state.busy,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "采集开关",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (state.collected) "开启" else "关闭",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                    Switch(
+                        checked = state.collected,
+                        onCheckedChange = onCollectedChange,
+                        enabled = !state.busy,
+                    )
+                }
+                OutlinedTextField(
+                    value = state.pollOn,
+                    onValueChange = onPollOnChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("骑行采集间隔（秒）") },
+                    singleLine = true,
+                    enabled = !state.busy,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                OutlinedTextField(
+                    value = state.pollOff,
+                    onValueChange = onPollOffChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("停放采集间隔（秒）") },
+                    singleLine = true,
+                    enabled = !state.busy,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                OutlinedTextField(
+                    value = state.totalMileage,
+                    onValueChange = onMileageChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("总里程校准（km）") },
+                    placeholder = { Text("留空不修改") },
+                    singleLine = true,
+                    enabled = !state.busy,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                if (riding) {
+                    Text(
+                        "⚠ 车辆正在骑行中，服务端将拒绝总里程校准，请停放/充电后再校准",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFB08900),
+                    )
+                }
+                state.error?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSave, enabled = !state.busy) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !state.busy) { Text("取消") }
+        },
+    )
 }
 
 @Composable
@@ -92,6 +226,7 @@ private fun VehicleCard(
     row: VehicleRow,
     expanded: Boolean,
     onClick: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val v = row.vehicle
     Card(
@@ -190,6 +325,11 @@ private fun VehicleCard(
                         }
                         DetailRow("最近记录", relativeTime(latest.recordedAt))
                     }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = onEdit,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("编辑车辆信息") }
                 }
             }
         }

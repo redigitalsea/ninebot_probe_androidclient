@@ -21,3 +21,15 @@ data class VehicleDto(
     val started: Boolean = false,
     @SerialName("created_at") val createdAt: String? = null,
 )
+
+/** PUT /api/vehicles/{vehicle_id} 请求。全部可选，null 表示不改动该字段（序列化时自动省略）。 */
+@Serializable
+data class VehicleUpdateRequest(
+    val name: String? = null,
+    val model: String? = null,
+    @SerialName("account_id") val accountId: Int? = null,
+    val collected: Boolean? = null,
+    @SerialName("poll_on_interval") val pollOnInterval: Int? = null,
+    @SerialName("poll_off_interval") val pollOffInterval: Int? = null,
+    @SerialName("total_mileage") val totalMileage: Double? = null,
+)

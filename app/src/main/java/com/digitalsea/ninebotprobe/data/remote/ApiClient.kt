@@ -47,6 +47,8 @@ object ApiClient {
     private val jsonConverter by lazy {
         Json {
             ignoreUnknownKeys = true
+            // 请求体省略 null 字段：PUT 车辆时只发送实际修改的字段
+            explicitNulls = false
         }.asConverterFactory("application/json".toMediaType())
     }
 

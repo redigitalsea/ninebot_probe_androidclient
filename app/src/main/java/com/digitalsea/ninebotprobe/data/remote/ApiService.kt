@@ -7,9 +7,11 @@ import com.digitalsea.ninebotprobe.data.model.dto.RegisterRequest
 import com.digitalsea.ninebotprobe.data.model.dto.SocEstimateDto
 import com.digitalsea.ninebotprobe.data.model.dto.StatusDto
 import com.digitalsea.ninebotprobe.data.model.dto.VehicleDto
+import com.digitalsea.ninebotprobe.data.model.dto.VehicleUpdateRequest
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -27,6 +29,12 @@ interface ApiService {
 
     @GET("api/vehicles")
     suspend fun vehicles(): List<VehicleDto>
+
+    @PUT("api/vehicles/{vehicle_id}")
+    suspend fun updateVehicle(
+        @Path("vehicle_id") vehicleId: String,
+        @Body body: VehicleUpdateRequest,
+    ): VehicleDto
 
     @GET("api/vehicles/{id}/status")
     suspend fun status(

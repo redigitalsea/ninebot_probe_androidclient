@@ -3,9 +3,11 @@ package com.digitalsea.ninebotprobe.ui.home.vehicles
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.digitalsea.ninebotprobe.AppContainer
+import com.digitalsea.ninebotprobe.data.model.dto.VehicleUpdateRequest
 import com.digitalsea.ninebotprobe.data.model.entity.SocEstimateEntity
 import com.digitalsea.ninebotprobe.data.model.entity.StatusEntity
 import com.digitalsea.ninebotprobe.data.model.entity.VehicleEntity
+import com.digitalsea.ninebotprobe.data.model.entity.toEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,10 +21,24 @@ data class VehicleRow(
     val soc: SocEstimateEntity? = null,
 )
 
+/** 车辆编辑弹窗的表单状态。vehicle=null 表示弹窗关闭。 */
+data class VehicleEditState(
+    val vehicle: VehicleEntity? = null,
+    val name: String = "",
+    val model: String = "",
+    val collected: Boolean = true,
+    val pollOn: String = "",
+    val pollOff: String = "",
+    val totalMileage: String = "",
+    val busy: Boolean = false,
+    val error: String? = null,
+)
+
 data class VehiclesUiState(
     val rows: List<VehicleRow> = emptyList(),
     val syncing: Boolean = false,
     val expandedId: String? = null,
+    val edit: VehicleEditState = VehicleEditState(),
 )
 
 class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
@@ -30,16 +46,19 @@ class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
     private val dao = container.database
     private val _packed = MutableStateFlow<List<VehicleRow>>(emptyList())
     private val _expandedId = MutableStateFlow<String?>(null)
+    private val _edit = MutableStateFlow(VehicleEditState())
 
     val uiState: StateFlow<VehiclesUiState> = combine(
         _packed,
         container.syncManager.state,
         _expandedId,
-    ) { rows, sync, expandedId ->
+        _edit,
+    ) { rows, sync, expandedId, edit ->
         VehiclesUiState(
             rows = rows,
             syncing = sync.running,
             expandedId = expandedId,
+            edit = edit,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VehiclesUiState())
 
@@ -66,4 +85,91 @@ class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
     fun refresh() {
         container.syncManager.startSync()
     }
+
+    // ---- 车辆信息编辑 ----
+
+    fun openEdit(vehicleId: String) {
+        viewModelScope.launch {
+            val v = dao.vehicleDao().get(vehicleId) ?: return@launch
+            _edit.value = VehicleEditState(
+                vehicle = v,
+                name = v.name,
+                model = v.model,
+                collected = v.collected,
+                pollOn = v.pollOnInterval.toString(),
+                pollOff = v.pollOffInterval.toString(),
+                totalMileage = v.totalMileage?.trimTrailingZeros() ?: "",
+            )
+        }
+    }
+
+    fun dismissEdit() {
+        _edit.value = VehicleEditState()
+    }
+
+    fun onEditNameChange(value: String) = onEditChange { it.copy(name = value) }
+    fun onEditModelChange(value: String) = onEditChange { it.copy(model = value) }
+    fun onEditCollectedChange(value: Boolean) = onEditChange { it.copy(collected = value) }
+    fun onEditPollOnChange(value: String) =
+        onEditChange { it.copy(pollOn = value.filter(Char::isDigit)) }
+
+    fun onEditPollOffChange(value: String) =
+        onEditChange { it.copy(pollOff = value.filter(Char::isDigit)) }
+
+    fun onEditMileageChange(value: String) =
+        onEditChange { it.copy(totalMileage = value.filter { c -> c.isDigit() || c == '.' }) }
+
+    private fun onEditChange(transform: (VehicleEditState) -> VehicleEditState) {
+        _edit.value = transform(_edit.value.copy(error = null))
+    }
+
+    /** 保存修改：只发送实际变更的字段，成功后写回本地并触发同步。 */
+    fun saveEdit() {
+        val veh = _edit.value.vehicle ?: return
+        viewModelScope.launch {
+            val e = _edit.value
+            val pollOn = e.pollOn.toIntOrNull()
+            if (pollOn == null || pollOn <= 0) {
+                _edit.value = e.copy(error = "骑行采集间隔需为正整数（秒）")
+                return@launch
+            }
+            val pollOff = e.pollOff.toIntOrNull()
+            if (pollOff == null || pollOff <= 0) {
+                _edit.value = e.copy(error = "停放采集间隔需为正整数（秒）")
+                return@launch
+            }
+            var mileage: Double? = null
+            val mileageText = e.totalMileage.trim()
+            if (mileageText.isNotEmpty()) {
+                val d = mileageText.toDoubleOrNull()
+                if (d == null || d < 0) {
+                    _edit.value = e.copy(error = "总里程需为非负数字")
+                    return@launch
+                }
+                mileage = d
+            }
+
+            val request = VehicleUpdateRequest(
+                name = e.name.takeIf { it != veh.name },
+                model = e.model.takeIf { it != veh.model },
+                collected = e.collected.takeIf { it != veh.collected },
+                pollOnInterval = pollOn.takeIf { it != veh.pollOnInterval },
+                pollOffInterval = pollOff.takeIf { it != veh.pollOffInterval },
+                totalMileage = mileage.takeIf { it != veh.totalMileage },
+            )
+
+            _edit.value = e.copy(busy = true, error = null)
+            try {
+                val updated = container.requireVehicle().update(veh.vehicleId, request)
+                dao.vehicleDao().upsert(updated.toEntity())
+                _edit.value = VehicleEditState()
+                container.syncManager.startSync()
+            } catch (e2: Exception) {
+                _edit.value = _edit.value.copy(busy = false, error = e2.message ?: "保存失败")
+            }
+        }
+    }
 }
+
+private fun Double.trimTrailingZeros(): String =
+    if (this % 1.0 == 0.0) toLong().toString() else toString()
