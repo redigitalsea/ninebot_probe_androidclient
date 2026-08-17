@@ -3,6 +3,7 @@ package com.digitalsea.ninebotprobe.ui.home.vehicles
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.digitalsea.ninebotprobe.AppContainer
+import com.digitalsea.ninebotprobe.data.model.dto.DebugSnapshotRequest
 import com.digitalsea.ninebotprobe.data.model.dto.VehicleUpdateRequest
 import com.digitalsea.ninebotprobe.data.model.entity.SocEstimateEntity
 import com.digitalsea.ninebotprobe.data.model.entity.StatusEntity
@@ -42,12 +43,21 @@ data class VehiclePollState(
     val message: String? = null,   // 成功提示 / 失败原因
 )
 
+/** 调试抓包的结果（按车保留，展示在展开详情里）。 */
+data class VehicleDebugState(
+    val vehicleId: String,
+    val busy: Boolean = false,
+    val summary: String? = null,   // 各命令结果摘要
+    val error: String? = null,     // 整体失败原因
+)
+
 data class VehiclesUiState(
     val rows: List<VehicleRow> = emptyList(),
     val syncing: Boolean = false,
     val expandedId: String? = null,
     val edit: VehicleEditState = VehicleEditState(),
     val poll: VehiclePollState? = null,
+    val debug: VehicleDebugState? = null,
 )
 
 class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
@@ -57,20 +67,25 @@ class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
     private val _expandedId = MutableStateFlow<String?>(null)
     private val _edit = MutableStateFlow(VehicleEditState())
     private val _poll = MutableStateFlow<VehiclePollState?>(null)
+    private val _debug = MutableStateFlow<VehicleDebugState?>(null)
+
+    private val overlay = combine(_edit, _poll, _debug) { edit, poll, debug ->
+        Triple(edit, poll, debug)
+    }
 
     val uiState: StateFlow<VehiclesUiState> = combine(
         _packed,
         container.syncManager.state,
         _expandedId,
-        _edit,
-        _poll,
-    ) { rows, sync, expandedId, edit, poll ->
+        overlay,
+    ) { rows, sync, expandedId, (edit, poll, debug) ->
         VehiclesUiState(
             rows = rows,
             syncing = sync.running,
             expandedId = expandedId,
             edit = edit,
             poll = poll,
+            debug = debug,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VehiclesUiState())
 
@@ -116,6 +131,34 @@ class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
                     vehicleId = vehicleId,
                     busy = false,
                     message = "抓取失败：${e.message ?: "未知错误"}",
+                )
+            }
+        }
+    }
+
+    /** 调试抓包（POST /debug/snapshot）：依次执行 dynamic/status/vehicle-state 三组抓取。 */
+    fun debug(vehicleId: String) {
+        if (_debug.value?.busy == true) return
+        viewModelScope.launch {
+            _debug.value = VehicleDebugState(vehicleId = vehicleId, busy = true)
+            try {
+                val res = container.requireApi()
+                    .debugSnapshot(DebugSnapshotRequest(vehicleId = vehicleId))
+                val summary = res.results.joinToString("  ") { r ->
+                    "${r.command} ${if (r.ok) "✓" else "✗"} ${r.elapsedMs}ms"
+                }
+                val err = res.results.firstOrNull { !it.ok }?.error
+                _debug.value = VehicleDebugState(
+                    vehicleId = vehicleId,
+                    busy = false,
+                    summary = summary,
+                    error = err,
+                )
+            } catch (e: Exception) {
+                _debug.value = VehicleDebugState(
+                    vehicleId = vehicleId,
+                    busy = false,
+                    error = "抓包失败：${e.message ?: "未知错误"}",
                 )
             }
         }

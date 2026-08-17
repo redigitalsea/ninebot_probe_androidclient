@@ -2,6 +2,8 @@ package com.digitalsea.ninebotprobe.data.remote
 
 import com.digitalsea.ninebotprobe.data.model.dto.AuthDto
 import com.digitalsea.ninebotprobe.data.model.dto.CaptchaDto
+import com.digitalsea.ninebotprobe.data.model.dto.DebugSnapshotDto
+import com.digitalsea.ninebotprobe.data.model.dto.DebugSnapshotRequest
 import com.digitalsea.ninebotprobe.data.model.dto.DeviceLoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.LoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.PollDto
@@ -55,4 +57,7 @@ interface ApiService {
 
     @POST("api/vehicles/{id}/poll")
     suspend fun poll(@Path("id") vehicleId: String): PollDto
+
+    @POST("api/debug/snapshot")
+    suspend fun debugSnapshot(@Body body: DebugSnapshotRequest): DebugSnapshotDto
 }

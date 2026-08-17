@@ -92,6 +92,8 @@ fun VehiclesScreen(
                         onEdit = { viewModel.openEdit(row.vehicle.vehicleId) },
                         onPoll = { viewModel.poll(row.vehicle.vehicleId) },
                         poll = state.poll?.takeIf { it.vehicleId == row.vehicle.vehicleId },
+                        onDebug = { viewModel.debug(row.vehicle.vehicleId) },
+                        debug = state.debug?.takeIf { it.vehicleId == row.vehicle.vehicleId },
                     )
                 }
             }
@@ -231,6 +233,8 @@ private fun VehicleCard(
     onEdit: () -> Unit,
     onPoll: () -> Unit,
     poll: VehiclePollState?,
+    onDebug: () -> Unit,
+    debug: VehicleDebugState?,
 ) {
     val v = row.vehicle
     Card(
@@ -353,6 +357,25 @@ private fun VehicleCard(
                             modifier = Modifier.weight(1f),
                         ) { Text("编辑车辆信息") }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    debug?.let {
+                        if (it.summary != null || it.error != null) {
+                            Text(
+                                it.error ?: it.summary ?: "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (it.error != null)
+                                    MaterialTheme.colorScheme.error
+                                else
+                                    MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 6.dp),
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onDebug,
+                        enabled = debug?.busy != true,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (debug?.busy == true) "抓包中…" else "调试抓包") }
                 }
             }
         }
