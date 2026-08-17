@@ -221,6 +221,7 @@ private fun RecordRow(record: StatusEntity) {
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Flag(text = if (record.charging) "充电中" else "未充电", active = record.charging)
+                Flag(text = if (record.powered) "⚡ 已开机" else "⚡ 关机", active = record.powered)
                 Flag(text = if (record.started) "骑行中" else "未启动", active = record.started)
                 Flag(text = if (record.locked) "已上锁" else "未上锁", active = record.locked)
             }

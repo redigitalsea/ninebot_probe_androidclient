@@ -8,6 +8,7 @@ import com.digitalsea.ninebotprobe.data.model.entity.SocEstimateEntity
 import com.digitalsea.ninebotprobe.data.model.entity.StatusEntity
 import com.digitalsea.ninebotprobe.data.model.entity.VehicleEntity
 import com.digitalsea.ninebotprobe.data.model.entity.toEntity
+import com.digitalsea.ninebotprobe.util.formatTimeOnly
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,11 +35,19 @@ data class VehicleEditState(
     val error: String? = null,
 )
 
+/** 手动抓取车辆状态的结果（按车保留，展示在展开详情里）。 */
+data class VehiclePollState(
+    val vehicleId: String,
+    val busy: Boolean = false,
+    val message: String? = null,   // 成功提示 / 失败原因
+)
+
 data class VehiclesUiState(
     val rows: List<VehicleRow> = emptyList(),
     val syncing: Boolean = false,
     val expandedId: String? = null,
     val edit: VehicleEditState = VehicleEditState(),
+    val poll: VehiclePollState? = null,
 )
 
 class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
@@ -47,18 +56,21 @@ class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
     private val _packed = MutableStateFlow<List<VehicleRow>>(emptyList())
     private val _expandedId = MutableStateFlow<String?>(null)
     private val _edit = MutableStateFlow(VehicleEditState())
+    private val _poll = MutableStateFlow<VehiclePollState?>(null)
 
     val uiState: StateFlow<VehiclesUiState> = combine(
         _packed,
         container.syncManager.state,
         _expandedId,
         _edit,
-    ) { rows, sync, expandedId, edit ->
+        _poll,
+    ) { rows, sync, expandedId, edit, poll ->
         VehiclesUiState(
             rows = rows,
             syncing = sync.running,
             expandedId = expandedId,
             edit = edit,
+            poll = poll,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VehiclesUiState())
 
@@ -84,6 +96,29 @@ class VehiclesViewModel(private val container: AppContainer) : ViewModel() {
     /** 下拉刷新。 */
     fun refresh() {
         container.syncManager.startSync()
+    }
+
+    /** 手动触发服务端采集（POST /poll），成功后增量同步拉取新记录。 */
+    fun poll(vehicleId: String) {
+        if (_poll.value?.busy == true) return
+        viewModelScope.launch {
+            _poll.value = VehiclePollState(vehicleId = vehicleId, busy = true, message = null)
+            try {
+                val res = container.requireApi().poll(vehicleId)
+                _poll.value = VehiclePollState(
+                    vehicleId = vehicleId,
+                    busy = false,
+                    message = "已采集 · ${formatTimeOnly(res.recordedAt)}",
+                )
+                container.syncManager.startSync()
+            } catch (e: Exception) {
+                _poll.value = VehiclePollState(
+                    vehicleId = vehicleId,
+                    busy = false,
+                    message = "抓取失败：${e.message ?: "未知错误"}",
+                )
+            }
+        }
     }
 
     // ---- 车辆信息编辑 ----

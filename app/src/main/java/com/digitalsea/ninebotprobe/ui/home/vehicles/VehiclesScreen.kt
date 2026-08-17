@@ -90,6 +90,8 @@ fun VehiclesScreen(
                         expanded = state.expandedId == row.vehicle.vehicleId,
                         onClick = { viewModel.toggle(row.vehicle.vehicleId) },
                         onEdit = { viewModel.openEdit(row.vehicle.vehicleId) },
+                        onPoll = { viewModel.poll(row.vehicle.vehicleId) },
+                        poll = state.poll?.takeIf { it.vehicleId == row.vehicle.vehicleId },
                     )
                 }
             }
@@ -227,6 +229,8 @@ private fun VehicleCard(
     expanded: Boolean,
     onClick: () -> Unit,
     onEdit: () -> Unit,
+    onPoll: () -> Unit,
+    poll: VehiclePollState?,
 ) {
     val v = row.vehicle
     Card(
@@ -286,6 +290,7 @@ private fun VehicleCard(
                     Badge(icon = "🔋", text = "电量 ${latest.battery ?: "--"}%")
                     Badge(icon = "🛴", text = if (latest.started) "骑行中" else "未启动", active = latest.started)
                     Badge(icon = "🔌", text = if (latest.charging) "充电中" else "未充电", active = latest.charging)
+                    Badge(icon = "⚡", text = if (latest.powered) "已开机" else "关机", active = latest.powered)
                     Badge(icon = "🔒", text = if (latest.locked) "已上锁" else "未上锁", active = latest.locked)
                 }
             } else {
@@ -326,10 +331,28 @@ private fun VehicleCard(
                         DetailRow("最近记录", relativeTime(latest.recordedAt))
                     }
                     Spacer(Modifier.height(6.dp))
-                    OutlinedButton(
-                        onClick = onEdit,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("编辑车辆信息") }
+                    poll?.message?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (it.startsWith("抓取失败"))
+                                MaterialTheme.colorScheme.error
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onPoll,
+                            enabled = poll?.busy != true,
+                            modifier = Modifier.weight(1f),
+                        ) { Text(if (poll?.busy == true) "采集中…" else "抓取车辆状态") }
+                        OutlinedButton(
+                            onClick = onEdit,
+                            modifier = Modifier.weight(1f),
+                        ) { Text("编辑车辆信息") }
+                    }
                 }
             }
         }

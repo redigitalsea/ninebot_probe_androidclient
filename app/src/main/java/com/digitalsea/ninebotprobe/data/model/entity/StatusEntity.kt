@@ -30,6 +30,7 @@ data class StatusEntity(
     val locked: Boolean,
     val charging: Boolean,
     val started: Boolean,
+    val powered: Boolean = false,       // 开机状态(pwr: 电源通电)
     val source: String,
 )
 
@@ -48,5 +49,6 @@ fun StatusDto.toEntity(vehicleId: String): StatusEntity = StatusEntity(
     locked = locked,
     charging = charging,
     started = started,
+    powered = powered,
     source = source,
 )

@@ -4,6 +4,7 @@ import com.digitalsea.ninebotprobe.data.model.dto.AuthDto
 import com.digitalsea.ninebotprobe.data.model.dto.CaptchaDto
 import com.digitalsea.ninebotprobe.data.model.dto.DeviceLoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.LoginRequest
+import com.digitalsea.ninebotprobe.data.model.dto.PollDto
 import com.digitalsea.ninebotprobe.data.model.dto.RegisterRequest
 import com.digitalsea.ninebotprobe.data.model.dto.SocRangeDto
 import com.digitalsea.ninebotprobe.data.model.dto.StatusDto
@@ -51,4 +52,7 @@ interface ApiService {
 
     @GET("api/vehicles/{id}/soc-range")
     suspend fun socRange(@Path("id") vehicleId: String): SocRangeDto
+
+    @POST("api/vehicles/{id}/poll")
+    suspend fun poll(@Path("id") vehicleId: String): PollDto
 }

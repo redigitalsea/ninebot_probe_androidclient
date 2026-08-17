@@ -20,7 +20,7 @@ import com.digitalsea.ninebotprobe.data.model.entity.VehicleEntity
         SocEstimateEntity::class,
         SyncCursorEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -41,6 +41,15 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "ALTER TABLE soc_estimates ADD COLUMN learn_count INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
+        /** v2 -> v3: status_records 增加 powered 列(开机状态 pwr)。 */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE status_records ADD COLUMN powered INTEGER NOT NULL DEFAULT 0"
                 )
             }
         }
