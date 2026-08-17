@@ -67,11 +67,11 @@ class SyncManager(
                 _state.update { it.copy(syncedCount = total, vehicleName = v.name) }
             }
 
-            // 3. SOC 预估（首页展示用；每车一次）
+            // 3. SOC 里程表（首页展示用；每车一次，全由服务端学习/计算）
             for (v in vehicles) {
                 runCatching {
                     limiter.acquire()
-                    val soc = api.socEstimate(v.vehicleId)
+                    val soc = api.socRange(v.vehicleId)
                     dao.socEstimateDao().upsert(soc.toEntity())
                 }
             }

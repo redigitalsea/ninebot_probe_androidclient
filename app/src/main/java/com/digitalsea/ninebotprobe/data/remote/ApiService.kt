@@ -5,7 +5,7 @@ import com.digitalsea.ninebotprobe.data.model.dto.CaptchaDto
 import com.digitalsea.ninebotprobe.data.model.dto.DeviceLoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.LoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.RegisterRequest
-import com.digitalsea.ninebotprobe.data.model.dto.SocEstimateDto
+import com.digitalsea.ninebotprobe.data.model.dto.SocRangeDto
 import com.digitalsea.ninebotprobe.data.model.dto.StatusDto
 import com.digitalsea.ninebotprobe.data.model.dto.VehicleDto
 import com.digitalsea.ninebotprobe.data.model.dto.VehicleUpdateRequest
@@ -49,6 +49,6 @@ interface ApiService {
         @Query("before_id") beforeId: Long? = null,
     ): List<StatusDto>
 
-    @GET("api/vehicles/{id}/soc-estimate")
-    suspend fun socEstimate(@Path("id") vehicleId: String): SocEstimateDto
+    @GET("api/vehicles/{id}/soc-range")
+    suspend fun socRange(@Path("id") vehicleId: String): SocRangeDto
 }

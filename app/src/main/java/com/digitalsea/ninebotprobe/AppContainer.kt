@@ -31,7 +31,7 @@ class AppContainer(context: Context) {
     // ---- 本地库 ----
     val database: AppDatabase = Room.databaseBuilder(
         appContext, AppDatabase::class.java, "ninebotprobe.db",
-    ).build()
+    ).addMigrations(AppDatabase.MIGRATION_1_2).build()
 
     // ---- 网络（可重建）----
     @Volatile

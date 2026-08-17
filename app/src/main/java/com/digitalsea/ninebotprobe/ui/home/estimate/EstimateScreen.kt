@@ -1,6 +1,7 @@
 package com.digitalsea.ninebotprobe.ui.home.estimate
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,8 @@ import com.digitalsea.ninebotprobe.AppContainer
 import com.digitalsea.ninebotprobe.data.model.entity.SocEstimateEntity
 import com.digitalsea.ninebotprobe.data.model.entity.StatusEntity
 import com.digitalsea.ninebotprobe.data.model.entity.VehicleEntity
+import com.digitalsea.ninebotprobe.data.model.entity.intervalCounts
+import com.digitalsea.ninebotprobe.data.model.entity.remaining
 import com.digitalsea.ninebotprobe.sync.SyncStage
 import com.digitalsea.ninebotprobe.ui.components.BatteryRing
 import com.digitalsea.ninebotprobe.ui.components.SocBarChart
@@ -58,17 +61,12 @@ private fun Double?.km(unit: String = "km"): String =
 private fun Boolean?.text(yes: String, no: String): String = if (this == true) yes else no
 
 /**
- * 指定电量对应的预估里程：
- * 有学习曲线 → 前 soc 段曲线之和（每 1% 区间里程）；否则按当前电量线性折算。
+ * 指定电量对应的预估里程：直接查服务端 remaining_km 表（下标=电量 0..100）。
  */
-private fun estimateKmAt(soc: SocEstimateEntity?, curve: List<Double>, socValue: Int): Double? {
-    if (curve.isNotEmpty() && socValue in 1..100) {
-        return curve.take(socValue).sum()
-    }
-    val cur = soc?.currentSoc ?: return null
-    val km = soc?.estimateKm ?: return null
-    if (cur <= 0) return null
-    return km * socValue / cur
+private fun estimateKmAt(soc: SocEstimateEntity?, socValue: Int): Double? {
+    val remaining = soc?.remaining() ?: return null
+    if (socValue !in 0..100) return null
+    return remaining.getOrNull(socValue)
 }
 
 /** SOC 里程预估首页（主界面默认 tab）。 */
@@ -178,7 +176,7 @@ fun EstimateScreen(
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = estimateKmAt(state.soc, state.curve, displaySoc)?.let {
+                                text = estimateKmAt(state.soc, displaySoc)?.let {
                                     String.format(Locale.US, "%.1f", it)
                                 } ?: "--",
                                 style = MaterialTheme.typography.displayMedium,
@@ -229,31 +227,40 @@ fun EstimateScreen(
                 }
             }
 
-            // curve 柱状图（含纵轴 km/1% + 横轴百分比）
+            // 学习曲线柱状图（含纵轴 km/1% + 横轴百分比；柱色=区间学习次数灰→绿渐变）
             if (state.curve.isNotEmpty()) {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text(
-                            "学习曲线：每 1% 电量可走里程（km/1%）",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "学习曲线：每 1% 电量可走里程（km/1%）",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "已学习 ${state.soc?.learnCount ?: 0} 次",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                        }
                         Spacer(Modifier.height(12.dp))
                         SocBarChart(
                             curve = state.curve,
+                            learnCounts = state.soc?.intervalCounts() ?: emptyList(),
                             highlightSoc = state.soc?.currentSoc,
                             modifier = Modifier.fillMaxWidth(),
+                            unlearnedColor = Color(0xFF9E9E9E),
+                            learnedColor = Color(0xFF2EAD4F),
                             highlightColor = MaterialTheme.colorScheme.primary,
-                            spentColor = MaterialTheme.colorScheme.surfaceVariant,
-                            futureColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                         )
                         Spacer(Modifier.height(10.dp))
                         Row {
-                            LegendDot(MaterialTheme.colorScheme.primary, "当前电量区间")
+                            LegendDot(Color(0xFF2EAD4F), "学习次数多")
                             Spacer(Modifier.width(12.dp))
-                            LegendDot(MaterialTheme.colorScheme.surfaceVariant, "已消耗")
+                            LegendDot(Color(0xFF9E9E9E), "学习次数少")
                             Spacer(Modifier.width(12.dp))
-                            LegendDot(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), "未消耗")
+                            LegendDotBorder(MaterialTheme.colorScheme.primary, "当前电量区间")
                         }
                     }
                 }
@@ -369,6 +376,20 @@ private fun LegendDot(color: Color, text: String) {
                 .width(10.dp)
                 .height(10.dp)
                 .background(color),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+@Composable
+private fun LegendDotBorder(color: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .width(10.dp)
+                .height(10.dp)
+                .border(1.dp, color),
         )
         Spacer(Modifier.width(4.dp))
         Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)

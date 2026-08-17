@@ -2,6 +2,8 @@ package com.digitalsea.ninebotprobe.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.digitalsea.ninebotprobe.data.dao.SocEstimateDao
 import com.digitalsea.ninebotprobe.data.dao.StatusDao
 import com.digitalsea.ninebotprobe.data.dao.SyncCursorDao
@@ -18,7 +20,7 @@ import com.digitalsea.ninebotprobe.data.model.entity.VehicleEntity
         SocEstimateEntity::class,
         SyncCursorEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,4 +28,21 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun vehicleDao(): VehicleDao
     abstract fun socEstimateDao(): SocEstimateDao
     abstract fun syncCursorDao(): SyncCursorDao
+
+    companion object {
+        /** v1 -> v2: soc_estimates 增加 remaining/learn_counts JSON 列与总学习次数列。 */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE soc_estimates ADD COLUMN remaining_json TEXT NOT NULL DEFAULT '[]'"
+                )
+                db.execSQL(
+                    "ALTER TABLE soc_estimates ADD COLUMN learn_counts_json TEXT NOT NULL DEFAULT '[]'"
+                )
+                db.execSQL(
+                    "ALTER TABLE soc_estimates ADD COLUMN learn_count INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+    }
 }

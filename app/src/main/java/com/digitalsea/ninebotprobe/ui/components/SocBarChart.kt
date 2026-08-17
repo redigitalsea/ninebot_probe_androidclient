@@ -16,23 +16,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * SOC 里程柱状图：每 1% SOC 一个区间（curve 默认 100 根），
- * 当前电量位置高亮；低于当前电量的区间（已消耗）淡色显示。
+ * SOC 里程柱状图：每 1% SOC 一个区间（intervalKm 100 根）。
+ * 柱色按该区间学习次数灰→绿渐变（本车最高学习次数 = 最绿）；
+ * 当前电量区间以 highlightColor 描边高亮。
  * 自带左侧纵轴（km/1% 刻度 + 网格线）与底部单行百分比刻度。
  */
 @Composable
 fun SocBarChart(
     curve: List<Double>,
+    learnCounts: List<Int>,  // 区间学习次数（下标=soc-1），与本车最大次数归一化着色
     highlightSoc: Int?,      // 1..100；null 不高亮
     modifier: Modifier = Modifier,
-    highlightColor: Color,
-    spentColor: Color,
-    futureColor: Color,
+    unlearnedColor: Color,   // 学习次数 0 的灰
+    learnedColor: Color,     // 学习次数最高的绿
+    highlightColor: Color,   // 当前电量柱描边
     axisLabelColor: Color = MaterialTheme.colorScheme.outline,
     gridColor: Color = MaterialTheme.colorScheme.outlineVariant,
 ) {
@@ -40,6 +44,7 @@ fun SocBarChart(
     val axisWidth = 34.dp
     val maxV = (curve.maxOrNull() ?: 1.0).coerceAtLeast(0.01)
     val ticks = listOf(maxV, maxV / 2, 0.0)
+    val maxCount = learnCounts.maxOrNull() ?: 0
 
     Column(modifier) {
         Row {
@@ -82,16 +87,22 @@ fun SocBarChart(
                 for (i in curve.indices) {
                     val v = curve[i].toFloat()
                     val h = (size.height * (v / maxF)).coerceAtLeast(0.5f)
-                    val color = when {
-                        soc != null && i + 1 == soc -> highlightColor
-                        soc != null && i + 1 < soc -> spentColor
-                        else -> futureColor
-                    }
+                    val count = learnCounts.getOrNull(i) ?: 0
+                    val ratio = if (maxCount > 0) count.toFloat() / maxCount else 0f
+                    val color = lerp(unlearnedColor, learnedColor, ratio)
                     drawRect(
                         color = color,
                         topLeft = Offset(slot * i, size.height - h),
                         size = Size(barWidth, h),
                     )
+                    if (soc != null && i + 1 == soc) {
+                        drawRect(
+                            color = highlightColor,
+                            topLeft = Offset(slot * i, size.height - h),
+                            size = Size(barWidth, h),
+                            style = Stroke(width = 1.5.dp.toPx()),
+                        )
+                    }
                 }
             }
         }

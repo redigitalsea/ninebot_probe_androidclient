@@ -80,7 +80,7 @@ class EstimateViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
 
-        // 启动即同步（增量）+ 刷新当前车 SOC 预估
+        // 启动即同步（增量）+ 刷新当前车 SOC 里程表
         refresh()
 
         // 前台定时刷新（间隔可配置；0 = 关闭定时）
@@ -102,13 +102,13 @@ class EstimateViewModel(private val container: AppContainer) : ViewModel() {
         _selectedId.value = vehicleId
     }
 
-    /** 下拉刷新/定时：增量同步 + 刷新当前车 SOC 预估（失败静默，下次再试）。 */
+    /** 下拉刷新/定时：增量同步 + 刷新当前车 SOC 里程表（失败静默，下次再试）。 */
     fun refresh() {
         viewModelScope.launch {
             container.syncManager.startSync()
             val id = _selectedId.value ?: return@launch
             runCatching {
-                val soc = container.requireApi().socEstimate(id)
+                val soc = container.requireApi().socRange(id)
                 dao.socEstimateDao().upsert(soc.toEntity())
             }
         }
