@@ -239,18 +239,38 @@ fun EstimateScreen(
                 val shownLearn = intervalCounts.getOrNull(shownPct - 1) ?: 0
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(
+                            "学习曲线：每 1% 电量可走里程（km/1%）",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "学习曲线：每 1% 电量可走里程（km/1%）",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
+                            StatBlock(
+                                label = "电量",
+                                value = if (shownPct > 0) "$shownPct%" else "--",
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(
-                                text = if (shownPct > 0) "$shownPct% · 已学习 $shownLearn 次" else "已学习 0 次",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
+                            StatBlock(
+                                label = "里程",
+                                value = estimateKmAt(state.soc, shownPct)?.let {
+                                    String.format(Locale.US, "%.1f km", it)
+                                } ?: "--",
+                                modifier = Modifier.weight(1f),
                             )
+                            StatBlock(
+                                label = "已学习",
+                                value = "$shownLearn 次",
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (chartSoc != null) {
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "松手回到当前电量",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(12.dp))
                         SocBarChart(
@@ -272,27 +292,6 @@ fun EstimateScreen(
                             LegendDot(Color(0xFF9E9E9E), "学习次数少")
                             Spacer(Modifier.width(12.dp))
                             LegendDotBorder(MaterialTheme.colorScheme.primary, "当前电量区间")
-                        }
-                        chartSoc?.let { sel ->
-                            Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "选择 $sel% · 里程 " +
-                                        (estimateKmAt(state.soc, sel)?.let {
-                                            String.format(Locale.US, "%.1f", it)
-                                        } ?: "--") +
-                                        " km · 该区间已学习 ${intervalCounts.getOrNull(sel - 1) ?: 0} 次",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = "松手回到当前电量",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline,
-                                )
-                            }
                         }
                     }
                 }
@@ -372,8 +371,8 @@ private fun LatestStatusCard(status: StatusEntity, vehicle: VehicleEntity?) {
 }
 
 @Composable
-private fun StatBlock(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun StatBlock(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             value,
             style = MaterialTheme.typography.titleMedium,
