@@ -227,8 +227,16 @@ fun EstimateScreen(
                 }
             }
 
-            // 学习曲线柱状图（含纵轴 km/1% + 横轴百分比；柱色=区间学习次数灰→绿渐变）
+            // 学习曲线柱状图（含纵轴 km/1% + 横轴百分比；柱色=区间学习次数灰→绿渐变；
+            // 拖动选择百分比：标题学习次数跟随、选中框高亮、松手回到当前电量）
             if (state.curve.isNotEmpty()) {
+                // 图表拖动选择中的百分比（null=未选择，回落到当前电量）
+                var chartSoc by remember(state.selectedVehicle?.vehicleId) {
+                    mutableStateOf<Int?>(null)
+                }
+                val intervalCounts = state.soc?.intervalCounts() ?: emptyList()
+                val shownPct = chartSoc ?: (state.soc?.currentSoc ?: 0)
+                val shownLearn = intervalCounts.getOrNull(shownPct - 1) ?: 0
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +247,7 @@ fun EstimateScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "已学习 ${state.soc?.learnCount ?: 0} 次",
+                                text = if (shownPct > 0) "$shownPct% · 已学习 $shownLearn 次" else "已学习 0 次",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline,
                             )
@@ -247,8 +255,11 @@ fun EstimateScreen(
                         Spacer(Modifier.height(12.dp))
                         SocBarChart(
                             curve = state.curve,
-                            learnCounts = state.soc?.intervalCounts() ?: emptyList(),
+                            learnCounts = intervalCounts,
                             highlightSoc = state.soc?.currentSoc,
+                            selectedSoc = chartSoc,
+                            onSocSelected = { chartSoc = it },
+                            onDragEnd = { chartSoc = null },
                             modifier = Modifier.fillMaxWidth(),
                             unlearnedColor = Color(0xFF9E9E9E),
                             learnedColor = Color(0xFF2EAD4F),
@@ -261,6 +272,27 @@ fun EstimateScreen(
                             LegendDot(Color(0xFF9E9E9E), "学习次数少")
                             Spacer(Modifier.width(12.dp))
                             LegendDotBorder(MaterialTheme.colorScheme.primary, "当前电量区间")
+                        }
+                        chartSoc?.let { sel ->
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "选择 $sel% · 里程 " +
+                                        (estimateKmAt(state.soc, sel)?.let {
+                                            String.format(Locale.US, "%.1f", it)
+                                        } ?: "--") +
+                                        " km · 该区间已学习 ${intervalCounts.getOrNull(sel - 1) ?: 0} 次",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "松手回到当前电量",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                            }
                         }
                     }
                 }
