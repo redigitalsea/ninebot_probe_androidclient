@@ -25,7 +25,7 @@ interface StatusDao {
           AND (:end IS NULL OR recorded_at <= :end)
           AND (:charging IS NULL OR charging = :charging)
           AND (:started IS NULL OR started = :started)
-          AND (:locked IS NULL OR locked = :locked)
+          AND (:powered IS NULL OR powered = :powered)
           AND (:beforeId IS NULL OR id < :beforeId)
         ORDER BY recorded_at DESC, id DESC
         LIMIT :limit"""
@@ -36,7 +36,7 @@ interface StatusDao {
         end: String?,
         charging: Boolean?,
         started: Boolean?,
-        locked: Boolean?,
+        powered: Boolean?,
         beforeId: Long?,
         limit: Int,
     ): List<StatusEntity>

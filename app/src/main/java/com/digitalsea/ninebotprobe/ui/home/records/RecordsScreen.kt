@@ -155,7 +155,7 @@ private fun FilterBar(state: RecordsUiState, viewModel: RecordsViewModel) {
         ) {
             item {
                 FilterChip(
-                    selected = state.filter.charging == null && state.filter.started == null && state.filter.locked == null,
+                    selected = state.filter.charging == null && state.filter.started == null && state.filter.powered == null,
                     onClick = { viewModel.resetFilter() },
                     label = { Text("全部") },
                 )
@@ -171,14 +171,14 @@ private fun FilterBar(state: RecordsUiState, viewModel: RecordsViewModel) {
                 FilterChip(
                     selected = state.filter.started == true,
                     onClick = { viewModel.toggleStarted() },
-                    label = { Text("🛴 骑行中") },
+                    label = { Text("🛴 上电") },
                 )
             }
             item {
                 FilterChip(
-                    selected = state.filter.locked == true,
-                    onClick = { viewModel.toggleLocked() },
-                    label = { Text("🔒 已锁定") },
+                    selected = state.filter.powered == true,
+                    onClick = { viewModel.togglePowered() },
+                    label = { Text("⚡ 电源") },
                 )
             }
         }
@@ -221,9 +221,8 @@ private fun RecordRow(record: StatusEntity) {
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Flag(text = if (record.charging) "充电中" else "未充电", active = record.charging)
-                Flag(text = if (record.powered) "⚡ 已开机" else "⚡ 关机", active = record.powered)
+                Flag(text = if (record.powered) "⚡ 电源 · 开机" else "⚡ 电源 · 关机", active = record.powered)
                 Flag(text = if (record.started) "上电" else "未上电", active = record.started)
-                Flag(text = if (record.locked) "已上锁" else "未上锁", active = record.locked)
             }
         }
     }

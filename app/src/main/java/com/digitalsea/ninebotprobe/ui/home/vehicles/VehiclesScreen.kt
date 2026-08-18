@@ -293,9 +293,8 @@ private fun VehicleCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Badge(icon = "🔋", text = "电量 ${latest.battery ?: "--"}%")
                     Badge(icon = "🛴", text = if (latest.started) "上电" else "未上电", active = latest.started)
+                    Badge(icon = "⚡", text = if (latest.powered) "电源 · 开机" else "电源 · 关机", active = latest.powered)
                     Badge(icon = "🔌", text = if (latest.charging) "充电中" else "未充电", active = latest.charging)
-                    Badge(icon = "⚡", text = if (latest.powered) "已开机" else "关机", active = latest.powered)
-                    Badge(icon = "🔒", text = if (latest.locked) "已上锁" else "未上锁", active = latest.locked)
                 }
             } else {
                 Text(

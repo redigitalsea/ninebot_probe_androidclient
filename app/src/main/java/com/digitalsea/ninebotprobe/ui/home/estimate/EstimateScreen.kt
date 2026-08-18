@@ -357,8 +357,8 @@ private fun LatestStatusCard(status: StatusEntity, vehicle: VehicleEntity?) {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatusBadge(icon = "🛴", text = status.started.text("上电", "未上电"))
+                StatusBadge(icon = "⚡", text = status.powered.text("电源 · 开机", "电源 · 关机"))
                 StatusBadge(icon = "🔌", text = status.charging.text("充电中", "未充电"))
-                StatusBadge(icon = "🔒", text = status.locked.text("已上锁", "未上锁"))
                 vehicle?.let {
                     StatusBadge(
                         icon = "📡",

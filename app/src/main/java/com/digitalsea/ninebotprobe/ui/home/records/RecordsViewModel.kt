@@ -33,7 +33,7 @@ data class RecordsFilter(
     val timeRange: TimeRange = TimeRange.ALL,
     val charging: Boolean? = null,   // null=全部
     val started: Boolean? = null,
-    val locked: Boolean? = null,
+    val powered: Boolean? = null,
 ) {
     /** 同样筛选条件下的开始时间 ISO。 */
     fun startIso(): String? = when (timeRange) {
@@ -138,9 +138,9 @@ class RecordsViewModel(private val container: AppContainer) : ViewModel() {
         _filter.value = f.copy(started = if (f.started == null) true else null)
     }
 
-    fun toggleLocked() {
+    fun togglePowered() {
         val f = _filter.value
-        _filter.value = f.copy(locked = if (f.locked == null) true else null)
+        _filter.value = f.copy(powered = if (f.powered == null) true else null)
     }
 
     /** 重置全部筛选。 */
@@ -167,7 +167,7 @@ class RecordsViewModel(private val container: AppContainer) : ViewModel() {
                         end = null,
                         charging = f.charging,
                         started = f.started,
-                        locked = f.locked,
+                        powered = f.powered,
                         beforeId = beforeId,
                         limit = PAGE_SIZE,
                     )
@@ -195,7 +195,7 @@ class RecordsViewModel(private val container: AppContainer) : ViewModel() {
                 end = null,
                 charging = f.charging,
                 started = f.started,
-                locked = f.locked,
+                powered = f.powered,
                 beforeId = null,
                 limit = PAGE_SIZE,
             )
