@@ -29,8 +29,8 @@ data class StatusEntity(
     val speed: Double?,
     val locked: Boolean,
     val charging: Boolean,
-    val started: Boolean,
-    val powered: Boolean = false,       // 开机状态(pwr: 电源通电)
+    val started: Boolean,               // 上电状态(loc.acc): true=上电, false=未上电
+    val powered: Boolean = false,       // 开机状态(loc.lock): true=开机(lock=0), false=关机(lock=1)
     val source: String,
 )
 

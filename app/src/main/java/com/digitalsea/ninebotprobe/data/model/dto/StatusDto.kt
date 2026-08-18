@@ -16,8 +16,8 @@ data class StatusDto(
     val speed: Double? = null,
     val locked: Boolean = false,
     val charging: Boolean = false,
-    val started: Boolean = false,        // 启动状态(骑行中)
-    val powered: Boolean = false,        // 开机状态(pwr: 电源通电)
+    val started: Boolean = false,        // 上电状态(loc.acc): true=上电, false=未上电
+    val powered: Boolean = false,        // 开机状态(loc.lock): true=开机(lock=0), false=关机(lock=1)
     val source: String = "polling",
     @SerialName("recorded_at") val recordedAt: String,  // naive 本地墙钟 ISO
 )
