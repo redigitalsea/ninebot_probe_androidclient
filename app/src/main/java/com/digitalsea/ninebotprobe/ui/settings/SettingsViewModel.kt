@@ -50,7 +50,7 @@ class SettingsViewModel(
             }
             _uiState.value = _uiState.value.copy(busy = true, error = null)
             runCatching {
-                container.configureNetwork(url, container.tokenHolder.token)
+                container.configureNetwork(url, container.tokenHolder.token, container.tokenHolder.refreshToken)
                 container.prefs.saveServerUrl(url)
                 container.syncManager.startSync()
             }.onFailure { e ->

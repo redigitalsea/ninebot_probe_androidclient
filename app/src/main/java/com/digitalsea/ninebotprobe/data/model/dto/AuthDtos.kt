@@ -10,10 +10,11 @@ data class CaptchaDto(
     val svg: String,
 )
 
-/** POST /api/auth/register & /api/auth/login 响应 */
+/** POST /api/auth/register、/api/auth/login、/api/auth/device-login、/api/auth/refresh 响应 */
 @Serializable
 data class AuthDto(
     val token: String,
+    @SerialName("refresh_token") val refreshToken: String = "",
     val username: String,
 )
 
@@ -37,6 +38,12 @@ data class LoginRequest(
 @Serializable
 data class DeviceLoginRequest(
     val code: String,
+)
+
+/** POST /api/auth/refresh 请求（用 refresh token 无感续期） */
+@Serializable
+data class RefreshRequest(
+    @SerialName("refresh_token") val refreshToken: String,
 )
 
 /** 服务端 FastAPI 错误 body: {"detail": "..."} */

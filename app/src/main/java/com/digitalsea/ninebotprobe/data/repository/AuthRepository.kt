@@ -18,7 +18,7 @@ class AuthRepository(
         val resp = api().register(
             com.digitalsea.ninebotprobe.data.model.dto.RegisterRequest(username, password),
         )
-        applyToken(resp.token)
+        applyTokens(resp.token, resp.refreshToken)
         return resp.token
     }
 
@@ -37,28 +37,32 @@ class AuthRepository(
                 captchaCode = captchaCode,
             ),
         )
-        applyToken(resp.token)
+        applyTokens(resp.token, resp.refreshToken)
         return resp.token
     }
 
     /** 设备码登录（网页端「设备登录」签发的 6 位一次性码）。失败抛 ApiException。 */
     suspend fun deviceLogin(code: String): String {
         val resp = api().deviceLogin(DeviceLoginRequest(code))
-        applyToken(resp.token)
+        applyTokens(resp.token, resp.refreshToken)
         return resp.token
     }
 
-    /** 应用 token 到内存持有者并持久化。 */
-    suspend fun applyToken(token: String) {
+    /** 应用 access + refresh token 到内存持有者并持久化。 */
+    private suspend fun applyTokens(token: String, refreshToken: String) {
         tokenHolder.token = token
+        tokenHolder.refreshToken = refreshToken.takeIf { it.isNotBlank() }
         prefs.saveToken(token)
+        prefs.saveRefreshToken(refreshToken)
         unauthorized.reset()
     }
 
     /** 退出登录：清内存与持久化 token，重置 401 事件。 */
     suspend fun logout() {
         tokenHolder.token = null
+        tokenHolder.refreshToken = null
         prefs.clearToken()
+        prefs.clearRefreshToken()
         unauthorized.reset()
     }
 

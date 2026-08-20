@@ -8,6 +8,7 @@ import com.digitalsea.ninebotprobe.data.model.dto.DeviceLoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.LoginRequest
 import com.digitalsea.ninebotprobe.data.model.dto.PollDto
 import com.digitalsea.ninebotprobe.data.model.dto.RegisterRequest
+import com.digitalsea.ninebotprobe.data.model.dto.RefreshRequest
 import com.digitalsea.ninebotprobe.data.model.dto.SocRangeDto
 import com.digitalsea.ninebotprobe.data.model.dto.StatusDto
 import com.digitalsea.ninebotprobe.data.model.dto.VehicleDto
@@ -33,6 +34,9 @@ interface ApiService {
 
     @POST("api/auth/device-login")
     suspend fun deviceLogin(@Body body: DeviceLoginRequest): AuthDto
+
+    @POST("api/auth/refresh")
+    suspend fun refresh(@Body body: RefreshRequest): AuthDto
 
     @GET("api/vehicles")
     suspend fun vehicles(): List<VehicleDto>

@@ -16,6 +16,7 @@ class UserPrefs(private val context: Context) {
 
     private object Keys {
         val TOKEN = stringPreferencesKey("token")
+        val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
         val SERVER_URL = stringPreferencesKey("server_url")
         val REFRESH_INTERVAL_MIN = intPreferencesKey("refresh_interval_min")
     }
@@ -28,12 +29,23 @@ class UserPrefs(private val context: Context) {
     suspend fun readTokenOnce(): String? =
         context.dataStore.data.first()[Keys.TOKEN]
 
+    suspend fun readRefreshTokenOnce(): String? =
+        context.dataStore.data.first()[Keys.REFRESH_TOKEN]
+
     suspend fun saveToken(value: String) {
         context.dataStore.edit { it[Keys.TOKEN] = value }
     }
 
+    suspend fun saveRefreshToken(value: String) {
+        context.dataStore.edit { it[Keys.REFRESH_TOKEN] = value }
+    }
+
     suspend fun clearToken() {
         context.dataStore.edit { it.remove(Keys.TOKEN) }
+    }
+
+    suspend fun clearRefreshToken() {
+        context.dataStore.edit { it.remove(Keys.REFRESH_TOKEN) }
     }
 
     suspend fun saveServerUrl(value: String) {

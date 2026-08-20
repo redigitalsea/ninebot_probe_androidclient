@@ -15,6 +15,7 @@ import com.digitalsea.ninebotprobe.util.RequestLimiter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 /**
@@ -62,11 +63,21 @@ class AppContainer(context: Context) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     )
 
-    /** 配置/重建网络层；token 可为空（尚未登录）。 */
-    fun configureNetwork(baseUrl: String, token: String?) {
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** 配置/重建网络层；token 可为空（尚未登录）。refreshToken 用于 401 无感续期。 */
+    fun configureNetwork(baseUrl: String, token: String?, refreshToken: String? = null) {
         this.baseUrl = baseUrl
         tokenHolder.token = token
-        val api = ApiClient.build(baseUrl, tokenHolder) { unauthorized.fire() }
+        tokenHolder.refreshToken = refreshToken
+        val api = ApiClient.build(
+            baseUrl = baseUrl,
+            tokenHolder = tokenHolder,
+            onUnauthorized = { unauthorized.fire() },
+            onTokenRefreshed = { _, newRefresh ->
+                appScope.launch { prefs.saveRefreshToken(newRefresh) }
+            },
+        )
         this.api = api
         this.authRepository = AuthRepository(
             api = { api },

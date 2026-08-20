@@ -56,8 +56,9 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     val url = container.prefs.serverUrl.first()
                     val token = container.prefs.readTokenOnce()
+                    val refreshToken = container.prefs.readRefreshTokenOnce()
                     if (!url.isNullOrBlank() && !token.isNullOrBlank()) {
-                        container.configureNetwork(url, token)
+                        container.configureNetwork(url, token, refreshToken)
                         screen = Screen.Main
                     } else {
                         screen = Screen.Login
