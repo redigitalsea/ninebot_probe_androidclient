@@ -57,7 +57,7 @@
 
 ## 版本约定
 
-服务端版本号唯一声明于 [`backend/app/version.py`](../backend/app/version.py)（后端独立仓库，本仓库不含服务端代码）：
+服务端版本号唯一声明于 `backend/app/version.py`（后端独立仓库，本仓库不含服务端代码）：
 
 ```python
 APP_VERSION = "1.0.0"
